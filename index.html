@@ -388,7 +388,7 @@
     <p class="hero-sub">Get a fair cash offer within 24 hours. No repairs, no commissions, we cover your closing costs — and you deal directly with Slava, not a call center.</p>
 
     <form class="address-form" onsubmit="openModal(event)">
-      <input type="text" id="heroAddress" placeholder="Enter your property address..." autocomplete="off" required>
+      <input type="text" id="heroAddress" placeholder="Enter your Kentucky property address..." autocomplete="off" required>
       <button type="submit">Get My Cash Offer →</button>
     </form>
 
@@ -728,7 +728,14 @@
     if (e.target === document.getElementById('modalOverlay')) closeModal();
   }
 
-  // Form submit → Formspree + XLeads
+  // Known spam IPs — add here to silently block
+  var IP_BLOCKLIST = [];
+
+  // Rate limit: 1 real submission per 24h per browser
+  var RATE_LIMIT_KEY = 'bco_last_submit';
+  var RATE_LIMIT_MS  = 86400000; // 24 hours
+
+  // Form submit → IP check → Formspree + XLeads
   function submitForm(e) {
     e.preventDefault();
     const form = e.target;
@@ -741,7 +748,15 @@
     const phoneVal = (form.querySelector('input[type="tel"]')    || {}).value || '';
     const emailVal = (form.querySelector('input[type="email"]')  || {}).value || '';
 
+    // Rate limit check (same browser, 24h window)
+    const lastSubmit = parseInt(localStorage.getItem(RATE_LIMIT_KEY) || '0');
+    if (lastSubmit && (Date.now() - lastSubmit) < RATE_LIMIT_MS) {
+      window.location.href = '/thank-you'; // silent block — fake success
+      return;
+    }
+
     function submitToXLeads() {
+      localStorage.setItem(RATE_LIMIT_KEY, Date.now().toString());
       const xl = document.createElement('form');
       xl.method = 'POST';
       xl.action = 'https://awesome.realeflow.com/Contacts/Submit?id=352255&type=1&ar=1397925&redirect=https://bluegrasscashoffers.com/thank-you&source=PPC%20Website';
@@ -761,12 +776,32 @@
       xl.submit(); // XLeads handles redirect to /thank-you
     }
 
-    // Fire Formspree first (email notification), then XLeads
-    fetch('https://formspree.io/f/xpqgrplo', {
-      method: 'POST',
-      body: data,
-      headers: { 'Accept': 'application/json' }
-    }).then(submitToXLeads).catch(submitToXLeads);
+    // Fetch submitter IP → check blocklist → log in Formspree → submit
+    fetch('https://api.ipify.org?format=json')
+      .then(function(r) { return r.json(); })
+      .then(function(ipData) {
+        const ip = ipData.ip || 'unknown';
+        // Block known bad IPs silently
+        if (IP_BLOCKLIST.indexOf(ip) !== -1) {
+          window.location.href = '/thank-you'; // silent block — fake success
+          return;
+        }
+        // Include IP in Formspree email so we can identify spammers
+        data.append('_submitter_ip', ip);
+        fetch('https://formspree.io/f/xpqgrplo', {
+          method: 'POST',
+          body: data,
+          headers: { 'Accept': 'application/json' }
+        }).then(submitToXLeads).catch(submitToXLeads);
+      })
+      .catch(function() {
+        // IP fetch failed — still allow submission, don't block legit leads
+        fetch('https://formspree.io/f/xpqgrplo', {
+          method: 'POST',
+          body: data,
+          headers: { 'Accept': 'application/json' }
+        }).then(submitToXLeads).catch(submitToXLeads);
+      });
   }
 
   // FAQ accordion
