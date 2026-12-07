@@ -16,29 +16,76 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
-  <!-- Google Maps Places Autocomplete -->
+  <!-- Google Maps Places Autocomplete (New API) -->
   <script>
-    function initAutocomplete() {
-      var input = document.getElementById('heroAddress');
-      var autocomplete = new google.maps.places.Autocomplete(input, {
-        types: ['address'],
-        componentRestrictions: { country: 'us' },
-        bounds: new google.maps.LatLngBounds(
-          new google.maps.LatLng(36.497, -89.572),
-          new google.maps.LatLng(39.147, -81.965)
-        ),
-        strictBounds: false
+    (async function initAutocomplete() {
+      await customElements.whenDefined('gmpx-api-loader');
+    })();
+
+    async function setupAutocomplete() {
+      const { AutocompleteSessionToken, AutocompleteSuggestion } =
+        await google.maps.importLibrary('places');
+
+      const input = document.getElementById('heroAddress');
+      let sessionToken = new AutocompleteSessionToken();
+
+      // Build dropdown
+      const dropdown = document.createElement('div');
+      dropdown.style.cssText = [
+        'position:absolute','left:0','right:0','top:calc(100% + 2px)',
+        'background:#fff','border:1px solid #dde4ee','border-radius:8px',
+        'box-shadow:0 8px 24px rgba(0,0,0,.15)','z-index:9999',
+        'display:none','overflow:hidden'
+      ].join(';');
+      var wrap = input.closest('.address-form') || input.parentElement;
+      wrap.style.position = 'relative';
+      wrap.appendChild(dropdown);
+
+      input.addEventListener('input', async function() {
+        var val = this.value.trim();
+        if (val.length < 3) { dropdown.style.display = 'none'; return; }
+        try {
+          var result = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+            input: val,
+            sessionToken: sessionToken,
+            componentRestrictions: { country: 'us' }
+          });
+          dropdown.innerHTML = '';
+          var suggestions = result.suggestions || [];
+          if (!suggestions.length) { dropdown.style.display = 'none'; return; }
+          suggestions.forEach(function(s) {
+            var text = s.placePrediction ? s.placePrediction.text.toString() : '';
+            if (!text) return;
+            var item = document.createElement('div');
+            item.style.cssText = 'padding:11px 16px;cursor:pointer;font-size:.93rem;color:#1a2433;border-bottom:1px solid #f0f0f0;';
+            item.textContent = text;
+            item.addEventListener('mouseenter', function() { this.style.background='#f4f7fb'; });
+            item.addEventListener('mouseleave', function() { this.style.background=''; });
+            item.addEventListener('mousedown', function(e) {
+              e.preventDefault();
+              input.value = text;
+              dropdown.style.display = 'none';
+              sessionToken = new AutocompleteSessionToken();
+            });
+            dropdown.appendChild(item);
+          });
+          dropdown.style.display = 'block';
+        } catch(e) { dropdown.style.display = 'none'; }
       });
-      autocomplete.addListener('place_changed', function() {
-        var place = autocomplete.getPlace();
-        if (place.formatted_address) {
-          input.value = place.formatted_address;
-        }
+
+      input.addEventListener('blur', function() {
+        setTimeout(function() { dropdown.style.display = 'none'; }, 150);
       });
     }
+
+    window.addEventListener('load', function() {
+      google.maps.importLibrary('places').then(function() {
+        setupAutocomplete();
+      });
+    });
   </script>
-  <script async defer
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBBG7j8PHZvbful_-zjk1Trk9RtmAP1eag&libraries=places&callback=initAutocomplete">
+  <script async
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBBG7j8PHZvbful_-zjk1Trk9RtmAP1eag&v=weekly&loading=async">
   </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
