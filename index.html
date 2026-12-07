@@ -16,6 +16,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <!-- Google Maps Places Autocomplete -->
+  <script>
+    function initAutocomplete() {
+      var input = document.getElementById('heroAddress');
+      var autocomplete = new google.maps.places.Autocomplete(input, {
+        types: ['address'],
+        componentRestrictions: { country: 'us' },
+        bounds: new google.maps.LatLngBounds(
+          new google.maps.LatLng(36.497, -89.572),
+          new google.maps.LatLng(39.147, -81.965)
+        ),
+        strictBounds: false
+      });
+      autocomplete.addListener('place_changed', function() {
+        var place = autocomplete.getPlace();
+        if (place.formatted_address) {
+          input.value = place.formatted_address;
+        }
+      });
+    }
+  </script>
+  <script async defer
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBBG7j8PHZvbful_-zjk1Trk9RtmAP1eag&libraries=places&callback=initAutocomplete">
+  </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
