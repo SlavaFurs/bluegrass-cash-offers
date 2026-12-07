@@ -16,27 +16,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
-  <!-- Google Maps Places Autocomplete (New API) -->
+  <!-- Google Maps Places Autocomplete -->
   <script>
-    (async function initAutocomplete() {
-      await customElements.whenDefined('gmpx-api-loader');
-    })();
+    async function initMap() {
+      var places = await google.maps.importLibrary('places');
+      var AutocompleteSessionToken = places.AutocompleteSessionToken;
+      var AutocompleteSuggestion   = places.AutocompleteSuggestion;
 
-    async function setupAutocomplete() {
-      const { AutocompleteSessionToken, AutocompleteSuggestion } =
-        await google.maps.importLibrary('places');
+      var input = document.getElementById('heroAddress');
+      if (!input) return;
+      var sessionToken = new AutocompleteSessionToken();
 
-      const input = document.getElementById('heroAddress');
-      let sessionToken = new AutocompleteSessionToken();
-
-      // Build dropdown
-      const dropdown = document.createElement('div');
-      dropdown.style.cssText = [
-        'position:absolute','left:0','right:0','top:calc(100% + 2px)',
-        'background:#fff','border:1px solid #dde4ee','border-radius:8px',
-        'box-shadow:0 8px 24px rgba(0,0,0,.15)','z-index:9999',
-        'display:none','overflow:hidden'
-      ].join(';');
+      var dropdown = document.createElement('div');
+      dropdown.style.cssText = 'position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #dde4ee;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:9999;display:none;overflow:hidden;';
       var wrap = input.closest('.address-form') || input.parentElement;
       wrap.style.position = 'relative';
       wrap.appendChild(dropdown);
@@ -45,19 +37,20 @@
         var val = this.value.trim();
         if (val.length < 3) { dropdown.style.display = 'none'; return; }
         try {
-          var result = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          var resp = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
             input: val,
             sessionToken: sessionToken,
-            componentRestrictions: { country: 'us' }
+            includedRegionCodes: ['us']
           });
+          var suggestions = (resp && resp.suggestions) ? resp.suggestions : [];
           dropdown.innerHTML = '';
-          var suggestions = result.suggestions || [];
           if (!suggestions.length) { dropdown.style.display = 'none'; return; }
           suggestions.forEach(function(s) {
-            var text = s.placePrediction ? s.placePrediction.text.toString() : '';
-            if (!text) return;
+            var pred = s.placePrediction;
+            if (!pred) return;
+            var text = pred.text && pred.text.text ? pred.text.text : String(pred.text);
             var item = document.createElement('div');
-            item.style.cssText = 'padding:11px 16px;cursor:pointer;font-size:.93rem;color:#1a2433;border-bottom:1px solid #f0f0f0;';
+            item.style.cssText = 'padding:10px 16px;cursor:pointer;font-size:.93rem;color:#1a2433;border-bottom:1px solid #f0f4fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
             item.textContent = text;
             item.addEventListener('mouseenter', function() { this.style.background='#f4f7fb'; });
             item.addEventListener('mouseleave', function() { this.style.background=''; });
@@ -70,22 +63,19 @@
             dropdown.appendChild(item);
           });
           dropdown.style.display = 'block';
-        } catch(e) { dropdown.style.display = 'none'; }
+        } catch(err) {
+          console.error('Autocomplete error:', err);
+          dropdown.style.display = 'none';
+        }
       });
 
       input.addEventListener('blur', function() {
-        setTimeout(function() { dropdown.style.display = 'none'; }, 150);
+        setTimeout(function() { dropdown.style.display = 'none'; }, 200);
       });
     }
-
-    window.addEventListener('load', function() {
-      google.maps.importLibrary('places').then(function() {
-        setupAutocomplete();
-      });
-    });
   </script>
   <script async
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBBG7j8PHZvbful_-zjk1Trk9RtmAP1eag&v=weekly&loading=async">
+    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBBG7j8PHZvbful_-zjk1Trk9RtmAP1eag&v=weekly&callback=initMap">
   </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
